@@ -34,7 +34,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     let title = "";
 
     try {
-      const gif = await fetchGifFromAPI("cats", this._context);
+      const gif = await fetchGifFromAPI("funny cute cats", this._context);
       gifUrl = gif.data.images.original.url;
       title = gif.data.title || "Random Cat GIF";
     } catch (err) {
