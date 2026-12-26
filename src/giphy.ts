@@ -24,8 +24,8 @@ const promptForApiKey = async (prompt: string): Promise<string | undefined> => {
   return apiKey?.trim() || undefined;
 };
 
-const getStoredApiKey = async (context: vscode.ExtensionContext): Promise<string | undefined> => {
-  // Earlier versions kept the key in globalState, which is plain text. Move it once.
+/** Earlier versions kept the key in globalState, which is plain text. Moves it to secret storage. */
+export const moveLegacyApiKey = async (context: vscode.ExtensionContext): Promise<void> => {
   const legacyKey = context.globalState.get<string>(API_KEY);
   if (legacyKey) {
     if (!(await context.secrets.get(API_KEY))) {
@@ -33,6 +33,10 @@ const getStoredApiKey = async (context: vscode.ExtensionContext): Promise<string
     }
     await context.globalState.update(API_KEY, undefined);
   }
+};
+
+const getStoredApiKey = async (context: vscode.ExtensionContext): Promise<string | undefined> => {
+  await moveLegacyApiKey(context);
   return context.secrets.get(API_KEY);
 };
 
@@ -41,7 +45,7 @@ export const setApiKey = async (context: vscode.ExtensionContext): Promise<boole
   const apiKey = await promptForApiKey('Enter your Giphy API key');
   if (!apiKey) {return false;}
   // Clears any plain-text copy first, so it cannot outlive the new key.
-  await getStoredApiKey(context);
+  await moveLegacyApiKey(context);
   await context.secrets.store(API_KEY, apiKey);
   return true;
 };

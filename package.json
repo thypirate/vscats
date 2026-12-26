@@ -44,7 +44,25 @@
         "category": "VSCats",
         "title": "Set Giphy API Key"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "VSCats",
+      "properties": {
+        "vscats.source": {
+          "type": "string",
+          "enum": [
+            "cataas",
+            "giphy"
+          ],
+          "enumDescriptions": [
+            "Cat as a Service (cataas.com). Needs no API key.",
+            "Giphy. Needs your own free API key."
+          ],
+          "default": "cataas",
+          "description": "Where the cat GIFs come from."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
