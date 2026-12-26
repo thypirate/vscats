@@ -38,6 +38,11 @@
         "command": "vscats.refresh",
         "category": "VSCats",
         "title": "Refresh"
+      },
+      {
+        "command": "vscats.setApiKey",
+        "category": "VSCats",
+        "title": "Set Giphy API Key"
       }
     ]
   },

@@ -1,9 +1,11 @@
 import * as vscode from "vscode";
+import { escapeHtml } from "./escapeHtml";
 import { getNonce } from "./getNonce";
 import { fetchGifFromAPI } from "./giphy";
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
   _view?: vscode.WebviewView;
+  private _loading = false;
 
   constructor(
     private readonly _extensionUri: vscode.Uri,
@@ -17,19 +19,46 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       localResourceRoots: [this._extensionUri],
     };
 
-    this._updateHtml(webviewView.webview);
+    webviewView.onDidDispose(() => {
+      if (this._view === webviewView) {
+        this._view = undefined;
+      }
+    });
 
     webviewView.webview.onDidReceiveMessage(async (data) => {
       if (data.type === "refresh") {
-        this._updateHtml(webviewView.webview);
+        await this._refresh();
       }
     });
+
+    void this._refresh();
   }
-  
-  private async _updateHtml(webview: vscode.Webview) {
-    const nonce = getNonce();
-     //clearApiKey(this._context); // For testing purposes, clear API key on each refresh
-    
+
+  /** Opens the sidebar if needed and shows a new GIF. */
+  public async showAndRefresh() {
+    if (!this._view) {
+      // Opening the view resolves it, and that loads the first GIF.
+      await vscode.commands.executeCommand("vscats-sidebar.focus");
+      return;
+    }
+    this._view.show(true);
+    await this._refresh();
+  }
+
+  private async _refresh() {
+    // One request at a time, so repeated clicks cannot open several key prompts.
+    if (this._loading) {
+      return;
+    }
+    this._loading = true;
+    try {
+      await this._loadGif();
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  private async _loadGif() {
     let gifUrl = "";
     let title = "";
 
@@ -41,6 +70,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       vscode.window.showErrorMessage(String(err));
     }
 
+    // The view may have been closed or replaced while the request was running.
+    const webview = this._view?.webview;
+    if (!webview) {
+      return;
+    }
+
+    const nonce = getNonce();
     const styleResetUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this._extensionUri, "media", "reset.css")
     );
@@ -53,7 +89,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         <head>
           <meta charset="UTF-8" />
           <meta http-equiv="Content-Security-Policy"
-            content="img-src https: data:; style-src 'unsafe-inline' ${
+            content="img-src https://*.giphy.com; style-src 'unsafe-inline' ${
               webview.cspSource
             }; script-src 'nonce-${nonce}';" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -62,10 +98,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           <title>VS Cats</title>
         </head>
         <body style="padding:10px; text-align:center;">
-          <h3>${title}</h3>
+          <h3>${escapeHtml(title)}</h3>
           ${
             gifUrl
-              ? `<img src="${gifUrl}" style="width:100%; border-radius:8px;" />`
+              ? `<img src="${escapeHtml(gifUrl)}" style="width:100%; border-radius:8px;" />`
               : "<p>No GIF available</p>"
           }
           <div style="margin-top:10px;">
