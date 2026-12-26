@@ -12,3 +12,13 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
+
+# Agent rules and the local secret scanner do not ship in the extension
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+secret-check.sh
+.aider.conf.yml
+.kiro/**
+.github/**
+.claude/**
