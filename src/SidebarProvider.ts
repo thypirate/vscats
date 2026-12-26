@@ -14,6 +14,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   _view?: vscode.WebviewView;
   private _loading = false;
   private _imageRetries = 0;
+  /** Replaces the GIF's own title, for a reward cat. */
+  private _title?: string;
 
   constructor(
     private readonly _extensionUri: vscode.Uri,
@@ -30,6 +32,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     webviewView.onDidDispose(() => {
       if (this._view === webviewView) {
         this._view = undefined;
+        this._title = undefined;
       }
     });
 
@@ -43,18 +46,19 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     // Without this the panel is blank until the first GIF address arrives.
     this._render({ loading: true });
-    void this._refresh();
+    void this._refresh(this._title);
   }
 
-  /** Opens the sidebar if needed and shows a new GIF. */
-  public async showAndRefresh() {
+  /** Opens the sidebar if needed, without taking the focus, and shows a new GIF. */
+  public async showAndRefresh(title?: string) {
     if (!this._view) {
       // Opening the view resolves it, and that loads the first GIF.
-      await vscode.commands.executeCommand("vscats-sidebar.focus");
+      this._title = title;
+      await vscode.commands.executeCommand("vscats-sidebar.focus", { preserveFocus: true });
       return;
     }
     this._view.show(true);
-    await this._refresh();
+    await this._refresh(title);
   }
 
   /** Shows a new GIF, but does not open the sidebar. */
@@ -71,15 +75,16 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       this._render({});
       return;
     }
-    await this._refresh(this._imageRetries + 1);
+    await this._refresh(this._title, this._imageRetries + 1);
   }
 
-  private async _refresh(imageRetries = 0) {
+  private async _refresh(title?: string, imageRetries = 0) {
     // One request at a time, so repeated clicks cannot open several key prompts.
     if (this._loading) {
       return;
     }
     this._loading = true;
+    this._title = title;
     this._imageRetries = imageRetries;
     // Keeps the current cat on screen while the next one is found.
     void this._view?.webview.postMessage({ type: "loading" });
@@ -138,7 +143,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           <title>VS Cats</title>
         </head>
         <body style="padding:10px; text-align:center;">
-          <h3>${escapeHtml(gif?.title ?? "")}</h3>
+          <h3>${escapeHtml(this._title ?? gif?.title ?? "")}</h3>
           ${
             gif
               ? `<img id="cat" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />`

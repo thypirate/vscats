@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { SidebarProvider } from './SidebarProvider';
 import { moveLegacyApiKey, setApiKey } from './giphy';
+import { getRewardTitle } from './rewards';
 
 export function activate(context: vscode.ExtensionContext) {
 	const sidebarProvider = new SidebarProvider(context.extensionUri, context);
@@ -21,6 +22,12 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.workspace.onDidChangeConfiguration(async (event) => {
 			if (event.affectsConfiguration("vscats.source")) {
 				await sidebarProvider.refreshIfOpen();
+			}
+		}),
+		vscode.tasks.onDidEndTaskProcess(async (event) => {
+			const title = getRewardTitle(event.execution.task.group, event.exitCode);
+			if (title && vscode.workspace.getConfiguration("vscats").get<boolean>("rewardCats")) {
+				await sidebarProvider.showAndRefresh(title);
 			}
 		})
 	);

@@ -10,3 +10,7 @@ A random cat gif generator for your cat needs 😄
 - **[Giphy](https://giphy.com)** is optional and needs your own API key. Run **VSCats: Set Giphy API Key** to add the key and switch to Giphy.
 
 To switch back, change the `vscats.source` setting.
+
+## Reward cats
+
+When a build or test task succeeds, the panel opens with a new cat. The task must be in the `build` or `test` group. Turn this off with the `vscats.rewardCats` setting.
