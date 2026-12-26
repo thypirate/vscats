@@ -10,8 +10,10 @@
 			"type": "extensionHost",
 			"request": "launch",
 			"args": [
-				"--extensionDevelopmentPath=${workspaceFolder}"
+				"--extensionDevelopmentPath=${workspaceFolder}",
+				"${workspaceFolder}/playground"
 			],
+			"preLaunchTask": "${defaultBuildTask}",
 			"outFiles": [
 				"${workspaceFolder}/dist/**/*.js"
 			],

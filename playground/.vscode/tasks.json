@@ -1,0 +1,33 @@
+// F5 opens this folder in the test window. These tasks try out the reward cats.
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "build that passes (cat)",
+			"type": "shell",
+			"command": "echo meow",
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "build that fails (no cat)",
+			"type": "shell",
+			"command": "exit 1",
+			"group": "build",
+			"problemMatcher": []
+		},
+		{
+			"label": "tests that pass (cat)",
+			"type": "shell",
+			"command": "echo purr",
+			"group": {
+				"kind": "test",
+				"isDefault": true
+			},
+			"problemMatcher": []
+		}
+	]
+}

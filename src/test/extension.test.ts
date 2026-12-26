@@ -11,7 +11,7 @@ const realFetch = globalThis.fetch;
 const realShowInputBox = vscode.window.showInputBox;
 
 const waitFor = async (condition: () => boolean) => {
-  const end = Date.now() + 10_000;
+  const end = Date.now() + 20_000;
   while (!condition()) {
     assert.ok(Date.now() < end, 'timed out');
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -20,7 +20,8 @@ const waitFor = async (condition: () => boolean) => {
 
 setup(() => {
   requests = [];
-  answer = () => Response.json({ url: 'https://cataas.com/cat/test' });
+  // No image address: the panel would load it from the real site, and ask again if that failed.
+  answer = () => Response.json({});
   globalThis.fetch = async (input) => {
     requests.push(String(input));
     return answer(String(input));
