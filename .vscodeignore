@@ -17,6 +17,7 @@ vsc-extension-quickstart.md
 AGENTS.md
 CLAUDE.md
 GEMINI.md
+handoff.md
 secret-check.sh
 .aider.conf.yml
 .kiro/**
