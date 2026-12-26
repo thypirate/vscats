@@ -8,6 +8,7 @@ type CatGif = { url: string; title: string };
 
 const DEFAULT_TITLE = "Random Cat GIF";
 const MAX_IMAGE_RETRIES = 3;
+const LOADING_TEXT = "fetching a cat... 🐾";
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
   _view?: vscode.WebviewView;
@@ -40,6 +41,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       }
     });
 
+    // Without this the panel is blank until the first GIF address arrives.
+    this._render({ loading: true });
     void this._refresh();
   }
 
@@ -65,7 +68,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private async _retryImage() {
     if (this._imageRetries >= MAX_IMAGE_RETRIES) {
       vscode.window.showErrorMessage("The cat GIFs could not be loaded. Try again later.");
-      this._render();
+      this._render({});
       return;
     }
     await this._refresh(this._imageRetries + 1);
@@ -78,6 +81,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }
     this._loading = true;
     this._imageRetries = imageRetries;
+    // Keeps the current cat on screen while the next one is found.
+    void this._view?.webview.postMessage({ type: "loading" });
     try {
       await this._loadGif();
     } finally {
@@ -92,7 +97,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     } catch (err) {
       vscode.window.showErrorMessage(String(err));
     }
-    this._render(gif);
+    this._render({ gif });
   }
 
   private async _fetchGif(): Promise<CatGif> {
@@ -104,7 +109,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     return { url: await fetchCataasGifUrl(), title: DEFAULT_TITLE };
   }
 
-  private _render(gif?: CatGif) {
+  private _render({ gif, loading = false }: { gif?: CatGif; loading?: boolean }) {
     // The view may have been closed or replaced while the request was running.
     const webview = this._view?.webview;
     if (!webview) {
@@ -137,23 +142,39 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           ${
             gif
               ? `<img id="cat" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />`
-              : "<p>No GIF available</p>"
+              : ""
           }
+          <p id="status" role="status">${gif || loading ? LOADING_TEXT : "No GIF available"}</p>
           <div style="margin-top:10px;">
-            <button id="refresh">more cats pls</button>
+            <button id="refresh" ${loading ? "disabled" : ""}>more cats pls</button>
           </div>
           <script nonce="${nonce}">
             const vscode = acquireVsCodeApi();
-            document.getElementById("refresh").addEventListener("click", () => {
+            const button = document.getElementById("refresh");
+            const status = document.getElementById("status");
+            button.addEventListener("click", () => {
               vscode.postMessage({ type: "refresh" });
+            });
+            // The extension replaces this page when the request ends, which resets both.
+            window.addEventListener("message", (event) => {
+              if (event.data.type === "loading") {
+                button.disabled = true;
+                status.textContent = "${LOADING_TEXT}";
+                status.hidden = false;
+              }
             });
             const cat = document.getElementById("cat");
             if (cat) {
               const reportFailure = () => vscode.postMessage({ type: "imageFailed" });
-              if (cat.complete && cat.naturalWidth === 0) {
+              // While the button is disabled, the text belongs to the next cat.
+              const hideStatus = () => { status.hidden = !button.disabled; };
+              if (!cat.complete) {
+                cat.addEventListener("load", hideStatus);
+                cat.addEventListener("error", reportFailure);
+              } else if (cat.naturalWidth === 0) {
                 reportFailure();
               } else {
-                cat.addEventListener("error", reportFailure);
+                hideStatus();
               }
             }
           </script>
