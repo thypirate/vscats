@@ -4,6 +4,7 @@ out/**
 node_modules/**
 src/**
 playground/**
+media/demo.gif
 .gitignore
 .yarnrc
 webpack.config.js
