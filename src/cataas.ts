@@ -1,10 +1,8 @@
-const REQUEST_TIMEOUT_MS = 15_000;
+import { fetchWithTimeout } from './fetchWithTimeout';
 
 /** Gets the address of a random cat GIF from https://cataas.com, which needs no API key. */
 export const fetchCataasGifUrl = async (): Promise<string> => {
-  const result = await fetch('https://cataas.com/cat/gif?json=true', {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-  });
+  const result = await fetchWithTimeout('https://cataas.com/cat/gif?json=true');
 
   if (!result.ok) {
     throw new Error(`Failed to fetch GIF: ${result.status} ${result.statusText}`);

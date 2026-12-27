@@ -1,10 +1,12 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { escapeHtml } from '../escapeHtml';
+import { fetchWithTimeout } from '../fetchWithTimeout';
 import { fetchGifFromAPI } from '../giphy';
 import { getRewardTitle } from '../rewards';
+import { SidebarProvider } from '../SidebarProvider';
 
-// No test uses the network: every request goes to this list and gets a fake answer.
+// Requests to the cat sites go to this list and get a fake answer.
 let requests: string[] = [];
 let answer: (url: string) => Response;
 const realFetch = globalThis.fetch;
@@ -22,7 +24,11 @@ setup(() => {
   requests = [];
   // No image address: the panel would load it from the real site, and ask again if that failed.
   answer = () => Response.json({});
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
+    // VS Code's own extensions share this fetch, so leave their requests alone.
+    if (!/^https:\/\/(cataas|api\.giphy)\.com\//.test(String(input))) {
+      return realFetch(input, init);
+    }
     requests.push(String(input));
     return answer(String(input));
   };
@@ -36,6 +42,13 @@ teardown(() => {
 suite('escapeHtml', () => {
   test('escapes every special character', () => {
     assert.strictEqual(escapeHtml(`<b a="1">&'`), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;');
+  });
+});
+
+suite('fetchWithTimeout', () => {
+  test('ends even when fetch hangs and ignores the abort signal', async () => {
+    globalThis.fetch = () => new Promise<Response>(() => undefined);
+    await assert.rejects(fetchWithTimeout('https://cataas.com/cat', 50), /No answer from cataas\.com/);
   });
 });
 
@@ -71,6 +84,28 @@ suite('getRewardTitle', () => {
     assert.strictEqual(getRewardTitle(vscode.TaskGroup.Build, undefined), undefined);
     assert.strictEqual(getRewardTitle(vscode.TaskGroup.Clean, 0), undefined);
     assert.strictEqual(getRewardTitle(undefined, 0), undefined);
+  });
+});
+
+suite('Loading state', () => {
+  test('a late loading message does not match the page that shows the cat', async () => {
+    const pages: string[] = [];
+    const messages: { page: number }[] = [];
+    const webview = {
+      set html(page: string) { pages.push(page); },
+      asWebviewUri: (uri: vscode.Uri) => uri,
+      onDidReceiveMessage: () => undefined,
+      postMessage: async (message: { page: number }) => { messages.push(message); }
+    };
+    const view = { webview, onDidDispose: () => undefined } as unknown as vscode.WebviewView;
+
+    const provider = new SidebarProvider(vscode.Uri.file('/'), {} as vscode.ExtensionContext);
+    provider.resolveWebviewView(view);
+    await waitFor(() => pages.length === 2);
+
+    const check = `event.data.page === ${messages[0].page})`;
+    assert.ok(pages[0].includes(check), 'the loading page must accept the message');
+    assert.ok(!pages[1].includes(check), 'the next page must ignore it');
   });
 });
 

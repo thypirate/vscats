@@ -16,6 +16,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private _imageRetries = 0;
   /** Replaces the GIF's own title, for a reward cat. */
   private _title?: string;
+  /** The number of the page now in the panel. Every render makes a new page. */
+  private _page = 0;
 
   constructor(
     private readonly _extensionUri: vscode.Uri,
@@ -87,7 +89,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this._title = title;
     this._imageRetries = imageRetries;
     // Keeps the current cat on screen while the next one is found.
-    void this._view?.webview.postMessage({ type: "loading" });
+    void this._view?.webview.postMessage({ type: "loading", page: this._page });
     try {
       await this._loadGif();
     } finally {
@@ -121,6 +123,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       return;
     }
 
+    this._page++;
     const nonce = getNonce();
     const styleResetUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this._extensionUri, "media", "reset.css")
@@ -162,7 +165,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             });
             // The extension replaces this page when the request ends, which resets both.
             window.addEventListener("message", (event) => {
-              if (event.data.type === "loading") {
+              // VS Code can deliver a message late, to the page after the one it was meant for.
+              if (event.data.type === "loading" && event.data.page === ${this._page}) {
                 button.disabled = true;
                 status.textContent = "${LOADING_TEXT}";
                 status.hidden = false;

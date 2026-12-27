@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { fetchWithTimeout } from './fetchWithTimeout';
 
 export type GiphyResponse = {
   data: {
@@ -13,7 +14,6 @@ export type GiphyResponse = {
 };
 
 const API_KEY = "giphyApiKey";
-const REQUEST_TIMEOUT_MS = 15_000;
 
 const promptForApiKey = async (prompt: string): Promise<string | undefined> => {
   const apiKey = await vscode.window.showInputBox({
@@ -58,11 +58,10 @@ export const fetchGifFromAPI = async (
   let apiKey = storedKey ?? await promptForApiKey('Enter your Giphy API key');
 
   while (apiKey) {
-    const result = await fetch(
+    const result = await fetchWithTimeout(
       `https://api.giphy.com/v1/gifs/random?tag=${encodeURIComponent(
         searchTerm
-      )}&api_key=${encodeURIComponent(apiKey)}`,
-      { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
+      )}&api_key=${encodeURIComponent(apiKey)}`
     );
 
     if (result.status === 401 || result.status === 403) {

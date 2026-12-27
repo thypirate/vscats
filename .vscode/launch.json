@@ -9,6 +9,10 @@
 			"name": "Run Extension",
 			"type": "extensionHost",
 			"request": "launch",
+			// With the debugger on, VS Code 1.151 never answers an extension's https requests: no cats.
+			// To use breakpoints, remove this line and set "http.systemCertificatesNode": false in
+			// your user settings.
+			"noDebug": true,
 			"args": [
 				"--extensionDevelopmentPath=${workspaceFolder}",
 				"${workspaceFolder}/playground"
