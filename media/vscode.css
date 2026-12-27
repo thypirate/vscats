@@ -79,6 +79,38 @@ button:hover {
   background: var(--vscode-button-hoverBackground);
 }
 
+button[hidden] {
+  display: none;
+}
+
+#save {
+  margin-top: 6px;
+}
+
+.favourites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.favourites button {
+  padding: 0;
+  background: none;
+}
+
+/* A Cataas still has every frame below the other. This shows only the first one. */
+.favourites img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+  /* Seen while the picture loads, which can take a while the first time. */
+  background: var(--vscode-input-background);
+}
+
 button:disabled {
   cursor: default;
   opacity: 0.5;

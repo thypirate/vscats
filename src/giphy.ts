@@ -9,6 +9,7 @@ export type GiphyResponse = {
       original: { url: string };
       downsized: { url: string };
       preview_gif: { url: string };
+      fixed_width_small_still?: { url: string };
     };
   };
 };

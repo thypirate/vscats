@@ -1,11 +1,10 @@
 import * as vscode from "vscode";
-import { fetchCataasGifUrl } from "./cataas";
+import { fetchCataasGifUrl, getCataasStillUrl } from "./cataas";
 import { escapeHtml } from "./escapeHtml";
+import { CatGif, getFavourites, toggleFavourite } from "./favourites";
 import { getNonce } from "./getNonce";
 import { fetchGifFromAPI } from "./giphy";
 import { TaskCat } from "./taskCats";
-
-type CatGif = { url: string; title: string };
 
 const DEFAULT_TITLE = "Random Cat GIF";
 const MAX_IMAGE_RETRIES = 3;
@@ -15,6 +14,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   _view?: vscode.WebviewView;
   private _loading = false;
   private _imageRetries = 0;
+  /** The cat now in the panel. */
+  private _gif?: CatGif;
   /** Set while the panel shows a cat for a task. Its title replaces the GIF's own. */
   private _taskCat?: TaskCat;
   /** The number of the page now in the panel. Every render makes a new page. */
@@ -44,6 +45,16 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         await this._refresh();
       } else if (data.type === "imageFailed") {
         await this._retryImage();
+      } else if (data.type === "ready") {
+        this._sendFavourites();
+      } else if (data.type === "toggleFavourite") {
+        // The address is checked, because a new cat can arrive just before a click on the old one.
+        if (this._gif && this._gif.url === data.url) {
+          await toggleFavourite(this._context, this._gif);
+          this._sendFavourites();
+        }
+      } else if (data.type === "showFavourite") {
+        this._showFavourite(data.url);
       }
     });
 
@@ -71,8 +82,45 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  private _sendFavourites() {
+    const favourites = getFavourites(this._context);
+    void this._view?.webview.postMessage({
+      type: "favourites",
+      favourites,
+      saved: favourites.some((favourite) => favourite.url === this._gif?.url),
+    });
+  }
+
+  private _showFavourite(url: string) {
+    const gif = getFavourites(this._context).find((favourite) => favourite.url === url);
+    // A cat that is on its way would replace the favourite at once.
+    if (gif && !this._loading) {
+      this._taskCat = undefined;
+      this._render({ gif });
+    }
+  }
+
+  private async _offerToRemove(gif: CatGif) {
+    const remove = "Remove from favourites";
+    const answer = await vscode.window.showErrorMessage(
+      "This favourite cat could not be loaded.", remove
+    );
+    const stillSaved = getFavourites(this._context).some((favourite) => favourite.url === gif.url);
+    if (answer === remove && stillSaved) {
+      await toggleFavourite(this._context, gif);
+      this._sendFavourites();
+    }
+  }
+
   /** Some Cataas addresses always fail, because the image is too large for its server. */
   private async _retryImage() {
+    const gif = this._gif;
+    if (gif && getFavourites(this._context).some((favourite) => favourite.url === gif.url)) {
+      // Another random cat is no answer to a click on a favourite.
+      this._render({});
+      await this._offerToRemove(gif);
+      return;
+    }
     if (this._imageRetries >= MAX_IMAGE_RETRIES) {
       vscode.window.showErrorMessage("The cat GIFs could not be loaded. Try again later.");
       this._render({});
@@ -113,9 +161,15 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     const source = vscode.workspace.getConfiguration("vscats").get<string>("source");
     if (source === "giphy") {
       const gif = await fetchGifFromAPI(sad ? "cat fail" : "funny cute cats", this._context);
-      return { url: gif.data.images.original.url, title: gif.data.title || DEFAULT_TITLE };
+      const { original, fixed_width_small_still: still } = gif.data.images;
+      return {
+        url: original.url,
+        title: gif.data.title || DEFAULT_TITLE,
+        still: still?.url ?? original.url,
+      };
     }
-    return { url: await fetchCataasGifUrl(sad), title: DEFAULT_TITLE };
+    const url = await fetchCataasGifUrl(sad);
+    return { url, title: DEFAULT_TITLE, still: getCataasStillUrl(url) };
   }
 
   private _render({ gif, loading = false }: { gif?: CatGif; loading?: boolean }) {
@@ -126,6 +180,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }
 
     this._page++;
+    this._gif = gif;
     const title = escapeHtml(this._taskCat?.title ?? gif?.title ?? "");
     // Cataas can write on a GIF too, but that can take over 10 seconds.
     const caption = escapeHtml(this._taskCat?.caption ?? "");
@@ -163,7 +218,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           <p id="status" role="status">${gif || loading ? LOADING_TEXT : "No GIF available"}</p>
           <div style="margin-top:10px;">
             <button id="refresh" ${loading ? "disabled" : ""}>more cats pls</button>
+            <button id="save" class="secondary" aria-pressed="false" ${gif ? "" : "hidden"}>♡ save this cat</button>
           </div>
+          <div id="favourites" class="favourites" role="group" aria-label="Favourite cats"></div>
           <script nonce="${nonce}">
             const vscode = acquireVsCodeApi();
             const button = document.getElementById("refresh");
@@ -171,6 +228,27 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             button.addEventListener("click", () => {
               vscode.postMessage({ type: "refresh" });
             });
+            const save = document.getElementById("save");
+            save.addEventListener("click", () => {
+              vscode.postMessage({ type: "toggleFavourite", url: document.getElementById("cat").getAttribute("src") });
+            });
+            const showFavourites = ({ favourites, saved }) => {
+              save.textContent = saved ? "♥ saved" : "♡ save this cat";
+              save.setAttribute("aria-pressed", String(saved));
+              document.getElementById("favourites").replaceChildren(...favourites.map((favourite) => {
+                const still = document.createElement("img");
+                still.src = favourite.still;
+                still.alt = favourite.title;
+                still.loading = "lazy";
+                const show = document.createElement("button");
+                show.title = "Show this cat";
+                show.append(still);
+                show.addEventListener("click", () => {
+                  vscode.postMessage({ type: "showFavourite", url: favourite.url });
+                });
+                return show;
+              }));
+            };
             // The extension replaces this page when the request ends, which resets both.
             window.addEventListener("message", (event) => {
               // VS Code can deliver a message late, to the page after the one it was meant for.
@@ -178,8 +256,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 button.disabled = true;
                 status.textContent = "${LOADING_TEXT}";
                 status.hidden = false;
+              } else if (event.data.type === "favourites") {
+                showFavourites(event.data);
               }
             });
+            vscode.postMessage({ type: "ready" });
             const cat = document.getElementById("cat");
             if (cat) {
               const reportFailure = () => vscode.postMessage({ type: "imageFailed" });

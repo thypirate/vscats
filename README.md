@@ -11,6 +11,10 @@ A random cat gif generator for your cat needs 😄
 
 To switch back, change the `vscats.source` setting.
 
+## Favourite cats
+
+Press **♡ save this cat** to keep a cat. Your favourites are at the bottom of the panel: click one to see it again. Press **♥ saved** to remove the cat you are looking at.
+
 ## Cats for your tasks
 
 - **Reward cats:** when a build or test task succeeds, the panel opens with a new cat. Turn this off with the `vscats.rewardCats` setting.

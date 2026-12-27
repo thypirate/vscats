@@ -1,6 +1,16 @@
 import { fetchWithTimeout } from './fetchWithTimeout';
 
 /**
+ * The address of a small still picture of a Cataas GIF. Cataas sends every frame below the other
+ * in one tall picture, so the panel must show only the top of it.
+ */
+export const getCataasStillUrl = (gifUrl: string): string => {
+  const url = new URL(gifUrl);
+  url.search = '?width=96&height=96&fit=cover&format=jpeg';
+  return url.toString();
+};
+
+/**
  * Gets the address of a random cat GIF from https://cataas.com, which needs no API key.
  * A sad cat is one with the "fail" tag, because no GIF there has the "sad" tag.
  */

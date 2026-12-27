@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { escapeHtml } from '../escapeHtml';
+import { getFavourites, toggleFavourite } from '../favourites';
 import { fetchWithTimeout } from '../fetchWithTimeout';
 import { fetchGifFromAPI } from '../giphy';
 import { SidebarProvider } from '../SidebarProvider';
@@ -11,6 +12,7 @@ let requests: string[] = [];
 let answer: (url: string) => Response;
 const realFetch = globalThis.fetch;
 const realShowInputBox = vscode.window.showInputBox;
+const realShowErrorMessage = vscode.window.showErrorMessage;
 
 const waitFor = async (condition: () => boolean) => {
   const end = Date.now() + 20_000;
@@ -37,6 +39,7 @@ setup(() => {
 teardown(() => {
   globalThis.fetch = realFetch;
   vscode.window.showInputBox = realShowInputBox;
+  vscode.window.showErrorMessage = realShowErrorMessage;
 });
 
 suite('escapeHtml', () => {
@@ -73,6 +76,56 @@ suite('Giphy key', () => {
 
     assert.strictEqual(requests.length, 2);
     assert.deepStrictEqual([...secrets.values()], ['right']);
+  });
+});
+
+suite('Favourites', () => {
+  const cat = (name: string) => ({ url: `https://cataas.com/cat/${name}`, title: name, still: '' });
+  const fakeContext = () => {
+    const state = new Map<string, unknown>();
+    return {
+      globalState: {
+        get: (key: string) => state.get(key),
+        update: async (key: string, value: unknown) => { state.set(key, value); }
+      }
+    } as unknown as vscode.ExtensionContext;
+  };
+
+  test('a cat is saved, newest first, and removed the second time', async () => {
+    const context = fakeContext();
+    const titles = () => getFavourites(context).map((favourite) => favourite.title);
+
+    assert.deepStrictEqual(titles(), []);
+    await toggleFavourite(context, cat('first'));
+    await toggleFavourite(context, cat('second'));
+    assert.deepStrictEqual(titles(), ['second', 'first']);
+    await toggleFavourite(context, cat('first'));
+    assert.deepStrictEqual(titles(), ['second']);
+  });
+
+  test('a favourite that no longer loads can be removed', async () => {
+    const context = fakeContext();
+    await toggleFavourite(context, cat('gone'));
+    let html = '';
+    let send: (message: object) => Promise<void> = async () => undefined;
+    const webview = {
+      set html(page: string) { html = page; },
+      asWebviewUri: (uri: vscode.Uri) => uri,
+      onDidReceiveMessage: (listener: typeof send) => { send = listener; },
+      postMessage: async () => true
+    };
+    const view = { webview, onDidDispose: () => undefined } as unknown as vscode.WebviewView;
+    new SidebarProvider(vscode.Uri.file('/'), context).resolveWebviewView(view);
+    await waitFor(() => html.includes('No GIF available'));
+
+    await send({ type: 'showFavourite', url: cat('gone').url });
+    assert.ok(html.includes(cat('gone').url));
+
+    requests = [];
+    vscode.window.showErrorMessage = (async (_text: string, button: string) => button) as never;
+    await send({ type: 'imageFailed' });
+    assert.deepStrictEqual(getFavourites(context), []);
+    assert.deepStrictEqual(requests, [], 'it must not ask for a random cat instead');
   });
 });
 
