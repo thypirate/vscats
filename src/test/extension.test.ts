@@ -3,8 +3,8 @@ import * as vscode from 'vscode';
 import { escapeHtml } from '../escapeHtml';
 import { fetchWithTimeout } from '../fetchWithTimeout';
 import { fetchGifFromAPI } from '../giphy';
-import { getRewardTitle } from '../rewards';
 import { SidebarProvider } from '../SidebarProvider';
+import { getTaskCat } from '../taskCats';
 
 // Requests to the cat sites go to this list and get a fake answer.
 let requests: string[] = [];
@@ -76,14 +76,20 @@ suite('Giphy key', () => {
   });
 });
 
-suite('getRewardTitle', () => {
-  test('rewards only build and test tasks that succeed', () => {
-    assert.match(getRewardTitle(vscode.TaskGroup.Build, 0) ?? '', /^Build passed/);
-    assert.match(getRewardTitle(vscode.TaskGroup.Test, 0) ?? '', /^Tests passed/);
-    assert.strictEqual(getRewardTitle(vscode.TaskGroup.Build, 1), undefined);
-    assert.strictEqual(getRewardTitle(vscode.TaskGroup.Build, undefined), undefined);
-    assert.strictEqual(getRewardTitle(vscode.TaskGroup.Clean, 0), undefined);
-    assert.strictEqual(getRewardTitle(undefined, 0), undefined);
+suite('getTaskCat', () => {
+  test('a build or test task gets a happy or a sad cat', () => {
+    assert.match(getTaskCat(vscode.TaskGroup.Build, 0)?.title ?? '', /^Build passed/);
+    assert.match(getTaskCat(vscode.TaskGroup.Test, 0)?.title ?? '', /^Tests passed/);
+    assert.match(getTaskCat(vscode.TaskGroup.Test, 1)?.title ?? '', /^Tests failed/);
+    assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, 0)?.sad, false);
+    assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, 2)?.sad, true);
+  });
+
+  test('other tasks and stopped tasks get no cat', () => {
+    assert.strictEqual(getTaskCat(vscode.TaskGroup.Clean, 1), undefined);
+    assert.strictEqual(getTaskCat(undefined, 0), undefined);
+    assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, undefined), undefined);
+    assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, 130), undefined);
   });
 });
 
@@ -142,6 +148,7 @@ suite('Extension in VS Code', () => {
 
   teardown(async () => {
     await settings().update('rewardCats', undefined, vscode.ConfigurationTarget.Global);
+    await settings().update('sadCats', undefined, vscode.ConfigurationTarget.Global);
   });
 
   test('a task that succeeds opens the panel with a cat', async () => {
@@ -150,14 +157,19 @@ suite('Extension in VS Code', () => {
     assert.deepStrictEqual(requests, ['https://cataas.com/cat/gif?json=true']);
   });
 
-  test('a task that fails gets no cat', async () => {
+  test('a task that fails gets a sad cat', async () => {
     await runBuildTask(1);
-    assert.deepStrictEqual(requests, []);
+    await waitFor(() => requests.length > 0);
+    assert.deepStrictEqual(requests, ['https://cataas.com/cat/gif,fail?json=true']);
   });
 
-  test('the setting turns reward cats off', async () => {
+  test('each setting turns off its own cats', async () => {
     await settings().update('rewardCats', false, vscode.ConfigurationTarget.Global);
     await runBuildTask(0);
+    assert.deepStrictEqual(requests, []);
+
+    await settings().update('sadCats', false, vscode.ConfigurationTarget.Global);
+    await runBuildTask(1);
     assert.deepStrictEqual(requests, []);
   });
 

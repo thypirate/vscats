@@ -1,4 +1,4 @@
-// F5 opens this folder in the test window. These tasks try out the reward cats.
+// F5 opens this folder in the test window. These tasks try out the cats for tasks.
 {
 	"version": "2.0.0",
 	"tasks": [
@@ -13,7 +13,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "build that fails (no cat)",
+			"label": "build that fails (sad cat)",
 			"type": "shell",
 			"command": "exit 1",
 			"group": "build",

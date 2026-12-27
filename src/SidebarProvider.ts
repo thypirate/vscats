@@ -3,6 +3,7 @@ import { fetchCataasGifUrl } from "./cataas";
 import { escapeHtml } from "./escapeHtml";
 import { getNonce } from "./getNonce";
 import { fetchGifFromAPI } from "./giphy";
+import { TaskCat } from "./taskCats";
 
 type CatGif = { url: string; title: string };
 
@@ -14,8 +15,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   _view?: vscode.WebviewView;
   private _loading = false;
   private _imageRetries = 0;
-  /** Replaces the GIF's own title, for a reward cat. */
-  private _title?: string;
+  /** Set while the panel shows a cat for a task. Its title replaces the GIF's own. */
+  private _taskCat?: TaskCat;
   /** The number of the page now in the panel. Every render makes a new page. */
   private _page = 0;
 
@@ -34,7 +35,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     webviewView.onDidDispose(() => {
       if (this._view === webviewView) {
         this._view = undefined;
-        this._title = undefined;
+        this._taskCat = undefined;
       }
     });
 
@@ -48,19 +49,19 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     // Without this the panel is blank until the first GIF address arrives.
     this._render({ loading: true });
-    void this._refresh(this._title);
+    void this._refresh(this._taskCat);
   }
 
   /** Opens the sidebar if needed, without taking the focus, and shows a new GIF. */
-  public async showAndRefresh(title?: string) {
+  public async showAndRefresh(taskCat?: TaskCat) {
     if (!this._view) {
       // Opening the view resolves it, and that loads the first GIF.
-      this._title = title;
+      this._taskCat = taskCat;
       await vscode.commands.executeCommand("vscats-sidebar.focus", { preserveFocus: true });
       return;
     }
     this._view.show(true);
-    await this._refresh(title);
+    await this._refresh(taskCat);
   }
 
   /** Shows a new GIF, but does not open the sidebar. */
@@ -77,16 +78,16 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       this._render({});
       return;
     }
-    await this._refresh(this._title, this._imageRetries + 1);
+    await this._refresh(this._taskCat, this._imageRetries + 1);
   }
 
-  private async _refresh(title?: string, imageRetries = 0) {
+  private async _refresh(taskCat?: TaskCat, imageRetries = 0) {
     // One request at a time, so repeated clicks cannot open several key prompts.
     if (this._loading) {
       return;
     }
     this._loading = true;
-    this._title = title;
+    this._taskCat = taskCat;
     this._imageRetries = imageRetries;
     // Keeps the current cat on screen while the next one is found.
     void this._view?.webview.postMessage({ type: "loading", page: this._page });
@@ -108,12 +109,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private async _fetchGif(): Promise<CatGif> {
+    const sad = this._taskCat?.sad ?? false;
     const source = vscode.workspace.getConfiguration("vscats").get<string>("source");
     if (source === "giphy") {
-      const gif = await fetchGifFromAPI("funny cute cats", this._context);
+      const gif = await fetchGifFromAPI(sad ? "cat fail" : "funny cute cats", this._context);
       return { url: gif.data.images.original.url, title: gif.data.title || DEFAULT_TITLE };
     }
-    return { url: await fetchCataasGifUrl(), title: DEFAULT_TITLE };
+    return { url: await fetchCataasGifUrl(sad), title: DEFAULT_TITLE };
   }
 
   private _render({ gif, loading = false }: { gif?: CatGif; loading?: boolean }) {
@@ -124,6 +126,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }
 
     this._page++;
+    const title = escapeHtml(this._taskCat?.title ?? gif?.title ?? "");
     const nonce = getNonce();
     const styleResetUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this._extensionUri, "media", "reset.css")
@@ -146,10 +149,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           <title>VS Cats</title>
         </head>
         <body style="padding:10px; text-align:center;">
-          <h3>${escapeHtml(this._title ?? gif?.title ?? "")}</h3>
+          <h3>${title}</h3>
           ${
             gif
-              ? `<img id="cat" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />`
+              ? `<img id="cat" alt="${escapeHtml(gif.title)}" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />`
               : ""
           }
           <p id="status" role="status">${gif || loading ? LOADING_TEXT : "No GIF available"}</p>
