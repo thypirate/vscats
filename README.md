@@ -16,4 +16,4 @@ To switch back, change the `vscats.source` setting.
 - **Reward cats:** when a build or test task succeeds, the panel opens with a new cat. Turn this off with the `vscats.rewardCats` setting.
 - **Sad cats:** when it fails, you get a cat that fails at something too. Turn this off with the `vscats.sadCats` setting.
 
-The task must be in the `build` or `test` group.
+The cat tells you the result right on the GIF. The task must be in the `build` or `test` group.

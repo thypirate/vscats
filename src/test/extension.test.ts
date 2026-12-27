@@ -78,9 +78,9 @@ suite('Giphy key', () => {
 
 suite('getTaskCat', () => {
   test('a build or test task gets a happy or a sad cat', () => {
-    assert.match(getTaskCat(vscode.TaskGroup.Build, 0)?.title ?? '', /^Build passed/);
-    assert.match(getTaskCat(vscode.TaskGroup.Test, 0)?.title ?? '', /^Tests passed/);
-    assert.match(getTaskCat(vscode.TaskGroup.Test, 1)?.title ?? '', /^Tests failed/);
+    assert.match(getTaskCat(vscode.TaskGroup.Build, 0)?.caption ?? '', /^Build passed/);
+    assert.match(getTaskCat(vscode.TaskGroup.Test, 0)?.caption ?? '', /^Tests passed/);
+    assert.match(getTaskCat(vscode.TaskGroup.Test, 1)?.caption ?? '', /^Tests failed/);
     assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, 0)?.sad, false);
     assert.strictEqual(getTaskCat(vscode.TaskGroup.Build, 2)?.sad, true);
   });

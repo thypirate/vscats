@@ -127,6 +127,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     this._page++;
     const title = escapeHtml(this._taskCat?.title ?? gif?.title ?? "");
+    // Cataas can write on a GIF too, but that can take over 10 seconds.
+    const caption = escapeHtml(this._taskCat?.caption ?? "");
     const nonce = getNonce();
     const styleResetUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this._extensionUri, "media", "reset.css")
@@ -152,7 +154,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           <h3>${title}</h3>
           ${
             gif
-              ? `<img id="cat" alt="${escapeHtml(gif.title)}" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />`
+              ? `<div class="cat">
+              <img id="cat" alt="${escapeHtml(gif.title)}" src="${escapeHtml(gif.url)}" style="width:100%; border-radius:8px;" />
+              <p id="caption" class="caption" hidden>${caption}</p>
+            </div>`
               : ""
           }
           <p id="status" role="status">${gif || loading ? LOADING_TEXT : "No GIF available"}</p>
@@ -178,15 +183,18 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             const cat = document.getElementById("cat");
             if (cat) {
               const reportFailure = () => vscode.postMessage({ type: "imageFailed" });
-              // While the button is disabled, the text belongs to the next cat.
-              const hideStatus = () => { status.hidden = !button.disabled; };
+              const showCat = () => {
+                document.getElementById("caption").hidden = false;
+                // While the button is disabled, the text belongs to the next cat.
+                status.hidden = !button.disabled;
+              };
               if (!cat.complete) {
-                cat.addEventListener("load", hideStatus);
+                cat.addEventListener("load", showCat);
                 cat.addEventListener("error", reportFailure);
               } else if (cat.naturalWidth === 0) {
                 reportFailure();
               } else {
-                hideStatus();
+                showCat();
               }
             }
           </script>

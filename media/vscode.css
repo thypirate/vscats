@@ -44,6 +44,25 @@ code {
   font-family: var(--vscode-editor-font-family);
 }
 
+.cat {
+  position: relative;
+}
+
+/* The words on a GIF: white with a black edge, so they are readable on any cat. */
+.caption {
+  position: absolute;
+  bottom: 12px;
+  width: 100%;
+  color: white;
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: min(11vw, 48px);
+  line-height: 1.1;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0.12em black;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 button {
   border: none;
   padding: var(--input-padding-vertical) var(--input-padding-horizontal);

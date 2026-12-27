@@ -1,7 +1,10 @@
 import * as vscode from 'vscode';
 
-/** A cat for a task that just ended. A sad cat is one that fails at something too. */
-export type TaskCat = { title: string; sad: boolean };
+/**
+ * A cat for a task that just ended. The caption is what the cat "says" on the GIF.
+ * A sad cat is one that fails at something too.
+ */
+export type TaskCat = { title: string; caption: string; sad: boolean };
 
 // The exit codes of a task that was stopped, with Ctrl+C for example. It did not fail.
 const STOPPED = [130, 143];
@@ -19,6 +22,6 @@ export const getTaskCat = (
   else {return undefined;}
 
   return exitCode === 0
-    ? { title: `${name} passed! Have a cat 🎉`, sad: false }
-    : { title: `${name} failed. This cat knows the feeling 😿`, sad: true };
+    ? { title: 'Have a cat 🎉', caption: `${name} passed!`, sad: false }
+    : { title: 'This cat knows the feeling 😿', caption: `${name} failed`, sad: true };
 };
